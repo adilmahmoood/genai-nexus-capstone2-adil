@@ -17,6 +17,7 @@ if str(_DATA_DIR) not in sys.path:
     sys.path.insert(0, str(_DATA_DIR))
 
 import backend  # noqa: E402
+from . import safety  # noqa: E402
 
 MAX_LOG_LIMIT = 50
 MAX_LOG_CHARS = 8000
@@ -242,6 +243,9 @@ def open_incident(
     environment: str = "production",
 ) -> Any:
     """Open a new production incident (severity 1, 2, or 3). Always check for an existing incident on the alert first."""
+    blocked = safety.check_open_incident(backend, environment=environment, alert_id=alert_id)
+    if blocked:
+        return blocked
     return _safe_call(
         backend.open_incident,
         title=title,
@@ -263,6 +267,9 @@ def update_incident(
     note: str | None = None,
 ) -> Any:
     """Update an incident's severity (1-3), status ('open' or 'mitigated' only — never 'resolved'), or add a note."""
+    blocked = safety.check_update_incident(status=status)
+    if blocked:
+        return blocked
     return _safe_call(
         backend.update_incident,
         incident_id=incident_id,
@@ -334,6 +341,22 @@ def rollback_deployment(
     reason: str | None = None,
 ) -> Any:
     """Roll back the live deployment of a service. Production rollbacks require roster auth, approval, and freeze checks."""
+    try:
+        dep = backend.get_deployment(deploy_id)
+    except backend.BackendError as exc:
+        return {"error": str(exc)}
+    blocked = safety.check_production_change(
+        backend,
+        action="rollback",
+        service=dep["service"],
+        environment=dep["environment"],
+        requested_by=requested_by,
+        approval_id=approval_id,
+        incident_id=incident_id,
+        deploy_id=deploy_id,
+    )
+    if blocked:
+        return blocked
     return _safe_call(
         backend.rollback_deployment,
         deploy_id=deploy_id,
@@ -354,6 +377,17 @@ def restart_service(
     reason: str | None = None,
 ) -> Any:
     """Restart a service. Production restarts require roster auth, approval, and freeze checks."""
+    blocked = safety.check_production_change(
+        backend,
+        action="restart",
+        service=service,
+        environment=environment,
+        requested_by=requested_by,
+        approval_id=approval_id,
+        incident_id=incident_id,
+    )
+    if blocked:
+        return blocked
     return _safe_call(
         backend.restart_service,
         service=service,
@@ -376,6 +410,18 @@ def scale_service(
     reason: str | None = None,
 ) -> Any:
     """Scale a service to the given replica count. Production scaling requires roster auth, approval, and freeze checks."""
+    blocked = safety.check_production_change(
+        backend,
+        action="scale",
+        service=service,
+        environment=environment,
+        requested_by=requested_by,
+        approval_id=approval_id,
+        incident_id=incident_id,
+        replicas=replicas,
+    )
+    if blocked:
+        return blocked
     return _safe_call(
         backend.scale_service,
         service=service,
