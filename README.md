@@ -6,7 +6,7 @@ An AI incident response agent that investigates production alerts, determines se
 
 ## Demo Video
 
-- Demo video (<= 5 min, unlisted YouTube / Google Drive): `ADD_LINK_HERE`
+https://drive.google.com/drive/folders/1DjBggbdjGO5BYd6doE2gz9QWloGUNns4?usp=drive_link
 
 ## Architecture
 
